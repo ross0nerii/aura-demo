@@ -1,0 +1,20 @@
+{
+  "name": "aura-aztec-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@aztec-labs/aztec.js": "6.1.0",
+    "@aztec-labs/wallet-sdk": "6.1.0",
+    "@aztec-labs/noir-contracts.js": "6.1.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0",
+    "vite-plugin-node-polyfills": "0.24.0"
+  }
+}

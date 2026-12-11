@@ -1,0 +1,73 @@
+name: Release AURA to Aztec testnet
+on:
+  push:
+    branches: [aztec-v6]
+    paths: ['.github/workflows/aztec-testnet-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aura-testnet-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: aztec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - name: Install Aztec
+        run: |
+          set -euo pipefail
+          VERSION="$(cat .aztecrc)"
+          curl --fail --silent --show-error --location "https://install.aztec.network/$VERSION" -o "$RUNNER_TEMP/aztec-install.sh"
+          NON_INTERACTIVE=1 AZTEC_NO_AUTO_UPDATE=1 VERSION="$VERSION" bash "$RUNNER_TEMP/aztec-install.sh"
+          printf '%s\n' "$HOME/.aztec/current/bin" "$HOME/.aztec/bin" >> "$GITHUB_PATH"
+      - name: Compile real circuits and validate
+        run: |
+          aztec --version
+          aztec-nargo check
+          make build
+          aztec test --package aura_lending_tests --test-threads 2
+      # Testnet rollup identity is pinned to current official network documentation.
+      - name: Build browser bundle before deploying
+        working-directory: aztec/web
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Deploy and smoke-test testnet market
+        env:
+          AURA_ADMIN_ADDRESS: ${{ vars.AURA_ADMIN_ADDRESS }}
+        run: bash scripts/deploy-testnet.sh
+      - name: Package website with verified contract
+        working-directory: aztec/web
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aura-testnet-website
+          path: aztec/web/dist/
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: aztec/web/dist/
+  publish:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - id: deployment
+        uses: actions/deploy-pages@v4
