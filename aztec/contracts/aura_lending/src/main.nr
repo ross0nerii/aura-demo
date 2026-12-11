@@ -6,6 +6,17 @@ pub global POSITION_ID_SEPARATOR: u32 = 0x41555241;
 pub global MAX_AMOUNT: u128 = 1000000000000;
 pub global FAUCET_AMOUNT: u128 = 1000;
 
+fn fee_percent(tier: u128) -> u128 {
+    if tier == 2 { 5 } else if tier == 1 { 10 } else { 15 }
+}
+fn min_ratio_percent(tier: u128) -> u128 {
+    if tier == 2 { 180 } else if tier == 1 { 150 } else { 130 }
+}
+fn liquidation_ratio_percent(tier: u128) -> u128 {
+    if tier == 2 { 140 } else if tier == 1 { 120 } else { 110 }
+}
+
+
 #[aztec]
 pub contract AuraLending {
     use aztec::{
@@ -16,7 +27,7 @@ pub contract AuraLending {
         state_vars::{Map, Owned, PublicImmutable, PublicMutable},
     };
     use balance_set::BalanceSet;
-    use crate::{POSITION_ID_SEPARATOR, MAX_AMOUNT, FAUCET_AMOUNT};
+    use crate::{POSITION_ID_SEPARATOR, MAX_AMOUNT, FAUCET_AMOUNT, fee_percent, min_ratio_percent, liquidation_ratio_percent};
 
     #[storage]
     struct Storage<Context> {
@@ -31,20 +42,10 @@ pub contract AuraLending {
         position_tier: Map<Field, PublicMutable<u128, Context>, Context>,
     }
 
-    fn fee_percent(tier: u128) -> u128 {
-        if tier == 2 { 5 } else if tier == 1 { 10 } else { 15 }
-    }
-    fn min_ratio_percent(tier: u128) -> u128 {
-        if tier == 2 { 180 } else if tier == 1 { 150 } else { 130 }
-    }
-    fn liquidation_ratio_percent(tier: u128) -> u128 {
-        if tier == 2 { 140 } else if tier == 1 { 120 } else { 110 }
-    }
-
     #[external("public")]
     #[initializer]
     fn constructor(admin: AztecAddress, initial_price: u128) {
-        assert(initial_price > 0 & initial_price <= MAX_AMOUNT, "invalid price");
+        assert((initial_price > 0) & (initial_price <= MAX_AMOUNT), "invalid price");
         self.storage.admin.initialize(admin);
         self.storage.price_usd_per_collateral.write(initial_price);
     }
@@ -52,7 +53,7 @@ pub contract AuraLending {
     #[external("public")]
     fn set_price(new_price: u128) {
         assert(self.msg_sender() == self.storage.admin.read(), "only admin");
-        assert(new_price > 0 & new_price <= MAX_AMOUNT, "invalid price");
+        assert((new_price > 0) & (new_price <= MAX_AMOUNT), "invalid price");
         self.storage.price_usd_per_collateral.write(new_price);
     }
 
@@ -69,7 +70,7 @@ pub contract AuraLending {
     // Irrevocable demo contribution; no LP shares or withdrawal rights.
     #[external("private")]
     fn supply_liquidity(amount: u128) {
-        assert(amount > 0 & amount <= MAX_AMOUNT, "invalid amount");
+        assert((amount > 0) & (amount <= MAX_AMOUNT), "invalid amount");
         let me = self.msg_sender();
         self.storage.usd_balances.at(me).sub(amount)
             .deliver(MessageDelivery::onchain_unconstrained());
@@ -86,8 +87,8 @@ pub contract AuraLending {
     #[external("private")]
     fn open_position(collateral: u128, borrow: u128, tier: u128, position_number: Field) {
         assert(tier <= 2, "bad tier");
-        assert(borrow > 0 & borrow <= MAX_AMOUNT, "invalid borrow");
-        assert(collateral > 0 & collateral <= MAX_AMOUNT, "invalid collateral");
+        assert((borrow > 0) & (borrow <= MAX_AMOUNT), "invalid borrow");
+        assert((collateral > 0) & (collateral <= MAX_AMOUNT), "invalid collateral");
         let me = self.msg_sender();
         let nhk_app = self.context.request_nhk_app(get_public_keys(me).npk_m_hash);
         let id = poseidon2_hash_with_separator([nhk_app, position_number], POSITION_ID_SEPARATOR);
