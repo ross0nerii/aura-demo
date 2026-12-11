@@ -35,7 +35,7 @@ jobs:
           aztec-nargo check
           make build
           aztec test --package aura_lending_tests --test-threads 2
-      # Use Vite 7 with the polyfill plugin's declared peer range.
+      # Testnet rollup identity is pinned to current official network documentation.
       - name: Build browser bundle before deploying
         working-directory: aztec/web
         run: |

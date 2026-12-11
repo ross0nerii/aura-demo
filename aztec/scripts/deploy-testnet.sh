@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # Testnet only. The runner's demo account is discarded; no secret is published.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "Deployment preflight failed at line $LINENO" >&2' ERR
 umask 077
 cd "$(dirname "$0")/.."
 NODE_URL=https://aztec-testnet.drpc.org
-EXPECTED_ROLLUP=0x8c2fb2A68A3d362ab1DE99E06F83f8903160BbD9
+EXPECTED_ROLLUP=0x1f435a7F2dA358caF887A470FAeEE7d5D5f4eFBA
 ARTIFACT="$(pwd)/target/aura_lending-AuraLending.json"
 test -s "$ARTIFACT"
-jq -e '.aztec_version == "6.1.0"' "$ARTIFACT" >/dev/null
+jq -e '.aztec_version == "6.1.0"' "$ARTIFACT" >/dev/null || { echo 'Artifact version mismatch'; exit 1; }
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 aztec get-node-info -n "$NODE_URL" --json > "$TMP/node.json"
-jq -e --arg rollup "$EXPECTED_ROLLUP" '(.l1ChainId|tonumber)==11155111 and (.nodeVersion|startswith("6.")) and (.l1ContractAddresses.rollup|ascii_downcase)==($rollup|ascii_downcase)' "$TMP/node.json" >/dev/null
+jq '{nodeVersion,l1ChainId,rollupVersion,rollup:.l1ContractAddresses.rollup}' "$TMP/node.json"
+jq -e --arg rollup "$EXPECTED_ROLLUP" '(.l1ChainId|tonumber)==11155111 and (.nodeVersion|startswith("6.")) and (.l1ContractAddresses.rollup|ascii_downcase)==($rollup|ascii_downcase)' "$TMP/node.json" >/dev/null || { echo 'Testnet identity mismatch; refusing to send'; exit 1; }
 WALLET=(aztec-wallet --data-dir "$TMP/wallet" --node-url "$NODE_URL")
 PAY=(--payment method=fpc-sponsored,fpc=contracts:SponsoredFPC)
 ADMIN="${AURA_ADMIN_ADDRESS:-0x0000000000000000000000000000000000000000000000000000000000000000}"

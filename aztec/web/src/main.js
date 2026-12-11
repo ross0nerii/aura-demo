@@ -18,7 +18,7 @@ const error = e => status(e instanceof Error ? e.message : String(e));
 const toggle = () => document.querySelectorAll('[data-action]').forEach(b=>b.disabled=busy||!contract);
 async function checkedNode(){
   const info=await node.getNodeInfo();
-  if(Number(info.l1ChainId)!==11155111 || !String(info.nodeVersion).startsWith('6.')) throw Error('Wrong network or unsupported protocol. Testnet v6 only.');
+  if(Number(info.l1ChainId)!==11155111 || !String(info.nodeVersion).startsWith('6.') || String(info.l1ContractAddresses.rollupAddress).toLowerCase()!=='0x1f435a7f2da358caf887a470faeee7d5d5f4efba') throw Error('Wrong network or unsupported protocol. Testnet v6 only.');
   if(network && (String(info.rollupVersion)!==String(network.rollupVersion)||String(info.l1ContractAddresses.rollupAddress)!==String(network.l1ContractAddresses.rollupAddress))) throw Error('Testnet rollup changed. Reload and verify deployment.');
   return info;
 }
