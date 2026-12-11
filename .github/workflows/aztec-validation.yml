@@ -6,11 +6,14 @@ on:
       - 'aztec/**'
       - '.github/workflows/aztec-validation.yml'
   workflow_dispatch:
+concurrency:
+  group: aztec-validation-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   compile:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -27,12 +30,14 @@ jobs:
           VERSION="$(cat .aztecrc)"
           curl --fail --silent --show-error --location "https://install.aztec.network/$VERSION" -o "$RUNNER_TEMP/aztec-install.sh"
           NON_INTERACTIVE=1 AZTEC_NO_AUTO_UPDATE=1 VERSION="$VERSION" bash "$RUNNER_TEMP/aztec-install.sh"
-          echo "$HOME/.aztec/bin" >> "$GITHUB_PATH"
+          printf "%s\n" "$HOME/.aztec/current/bin" "$HOME/.aztec/bin" >> "$GITHUB_PATH"
       - name: Check and compile real circuits
         run: |
           aztec --version
           aztec-nargo check
           make build
+      - name: Run contract tests (TXE)
+        run: aztec test --package aura_lending_tests --test-threads 2
       - uses: actions/upload-artifact@v4
         with:
           name: aztec-contract-artifacts
