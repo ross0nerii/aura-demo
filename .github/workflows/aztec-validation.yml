@@ -1,0 +1,40 @@
+name: Aztec contract validation
+on:
+  push:
+    branches: [aztec-v6]
+    paths:
+      - 'aztec/**'
+      - '.github/workflows/aztec-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: aztec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - name: Install pinned Aztec toolchain
+        run: |
+          set -euo pipefail
+          VERSION="$(cat .aztecrc)"
+          curl --fail --silent --show-error --location "https://install.aztec.network/$VERSION" -o "$RUNNER_TEMP/aztec-install.sh"
+          NON_INTERACTIVE=1 AZTEC_NO_AUTO_UPDATE=1 VERSION="$VERSION" bash "$RUNNER_TEMP/aztec-install.sh"
+          echo "$HOME/.aztec/bin" >> "$GITHUB_PATH"
+      - name: Check and compile real circuits
+        run: |
+          aztec --version
+          aztec-nargo check
+          make build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aztec-contract-artifacts
+          path: aztec/target/
+          if-no-files-found: error
