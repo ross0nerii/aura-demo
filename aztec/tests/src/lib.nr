@@ -6,6 +6,7 @@ unconstrained fn setup() -> (TestEnvironment, AztecAddress, AztecAddress, AztecA
     let alice = env.create_light_account();
     let bob = env.create_light_account();
     let aura = env.deploy("@aura_lending/AuraLending").with_public_initializer(
+        alice,
         AuraLending::interface().constructor(alice, 2)
     );
     env.call_private(alice, AuraLending::at(aura).faucet());
