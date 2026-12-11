@@ -1,2 +1,2 @@
 [workspace]
-members = ["contracts/aura_lending"]
+members = ["contracts/aura_lending", "tests"]
