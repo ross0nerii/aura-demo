@@ -11,7 +11,7 @@
   "dependencies": {
     "@aztec-labs/aztec.js": "6.1.0",
     "@aztec-labs/wallet-sdk": "6.1.0",
-    "@aztec-labs/noir-contracts.js": "6.1.0"
+    "aura-testnet-sponsor-artifact": "npm:@aztec-labs/noir-contracts.js@6.0.0"
   },
   "devDependencies": {
     "vite": "^7.0.0",

@@ -1,0 +1,9 @@
+{
+  "nodeUrl": "https://aztec-testnet.drpc.org",
+  "nodeVersion": "6.1.0",
+  "chainId": 11155111,
+  "rollupVersion": 679261766,
+  "rollupAddress": "0x1f435a7f2da358caf887a470faeee7d5d5f4efba",
+  "address": "0x2d8fff82a3b0c15d0a89169e7d8d043e079ab94d52031f1de1e4972ebad169d3",
+  "classId": "0x233391319da4f9877f724afd66d93a2d0dbb4a288f41e99093dbb30f41ee3335"
+}

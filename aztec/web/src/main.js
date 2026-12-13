@@ -4,13 +4,12 @@ import { hashToEmoji } from '@aztec-labs/wallet-sdk/crypto';
 import { createAztecNodeClient } from '@aztec-labs/aztec.js/node';
 import { Fr } from '@aztec-labs/aztec.js/fields';
 import { AztecAddress } from '@aztec-labs/aztec.js/addresses';
-import { Contract, getContractInstanceFromInstantiationParams } from '@aztec-labs/aztec.js/contracts';
+import { Contract } from '@aztec-labs/aztec.js/contracts';
 import { loadContractArtifact } from '@aztec-labs/aztec.js/abi';
 import { SponsoredFeePaymentMethod } from '@aztec-labs/aztec.js/fee';
-import { SponsoredFPCContractArtifact } from '@aztec-labs/noir-contracts.js/SponsoredFPC';
+import { assertTestnet, config as sponsorConfig, getVerifiedSponsor, sponsorArtifact } from './sponsor.mjs';
 const APP = 'AURA';
-const NODE_URL = 'https://aztec-testnet.drpc.org';
-const node = createAztecNodeClient(NODE_URL);
+const node = createAztecNodeClient(sponsorConfig.nodeUrl);
 const el = id => document.getElementById(id);
 let marketAddress, artifact, marketInstance, fpc, wallet, account, contract, session, pending, network, busy = false;
 const status = s => el('status').textContent = String(s);
@@ -18,8 +17,7 @@ const error = e => status(e instanceof Error ? e.message : String(e));
 const toggle = () => document.querySelectorAll('[data-action]').forEach(b=>b.disabled=busy||!contract);
 async function checkedNode(){
   const info=await node.getNodeInfo();
-  if(Number(info.l1ChainId)!==11155111 || !String(info.nodeVersion).startsWith('6.') || String(info.l1ContractAddresses.rollupAddress).toLowerCase()!=='0x1f435a7f2da358caf887a470faeee7d5d5f4efba') throw Error('Wrong network or unsupported protocol. Testnet v6 only.');
-  if(network && (String(info.rollupVersion)!==String(network.rollupVersion)||String(info.l1ContractAddresses.rollupAddress)!==String(network.l1ContractAddresses.rollupAddress))) throw Error('Testnet rollup changed. Reload and verify deployment.');
+  assertTestnet(info);
   return info;
 }
 async function initialize(){
@@ -29,13 +27,13 @@ async function initialize(){
   if(cfg.network!=='aztec-testnet'||!/^0x[0-9a-f]{64}$/i.test(cfg.address)) throw Error('Invalid testnet market configuration.');
   network=await checkedNode();
   if(String(cfg.rollupVersion)!==String(network.rollupVersion)) throw Error('Deployment is for a different rollup.');
-  marketAddress=AztecAddress.fromString(cfg.address);
+  marketAddress=AztecAddress.fromStringUnsafe(cfg.address);
   const a=await fetch(new URL('./aura-artifact.json',document.baseURI));
   if(!a.ok) throw Error('Compiled artifact missing.');
   artifact=loadContractArtifact(await a.json());
   marketInstance=await node.getContract(marketAddress);
   if(!marketInstance) throw Error('Configured market does not exist on testnet.');
-  fpc=await getContractInstanceFromInstantiationParams(SponsoredFPCContractArtifact,{salt:new Fr(0)});
+  fpc=await getVerifiedSponsor(node);
   el('market').textContent='Testnet contract: '+marketAddress.toString();
   el('discover').disabled=false;
   status('Market found on Aztec testnet. Connect a compatible v6.1 wallet.');
@@ -73,7 +71,7 @@ async function connect(provider){
   if(!accounts.length || !['contracts','simulation','transaction'].every(t=>grant.granted.some(x=>x.type===t)))throw Error('Required wallet permissions were not granted.');
   account=accounts[0].item;
   await wallet.registerContract(marketInstance,artifact);
-  await wallet.registerContract(fpc,SponsoredFPCContractArtifact);
+  await wallet.registerContract(fpc,sponsorArtifact);
   contract=Contract.at(marketAddress,artifact,wallet);
   provider.onDisconnect?.(()=>{clear();status('Wallet disconnected.');});
   el('account').textContent='Account: '+account.toString();el('disconnect').hidden=false;el('discover').disabled=true;
