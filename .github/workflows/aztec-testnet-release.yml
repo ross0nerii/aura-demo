@@ -41,9 +41,11 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
-      - name: Verify fee sponsor, deploy and smoke-test testnet market
+      - name: Verify deployment and smoke-test the existing testnet market
         env:
-          AURA_ADMIN_ADDRESS: ${{ vars.AURA_ADMIN_ADDRESS }}
+          AURA_EXISTING_MARKET: '0x1008e015698de8ecd1ec182e3815b4422d39782bceaf9be64a517b215bed5963'
+          AURA_EXISTING_DEPLOY_TX: '0x0e9d16485e3fcfaa8b1d2b5591fc989a21a48e7dc8e4d4701fa4fe9dd937f150'
+          AURA_ADMIN_ADDRESS: '0x0000000000000000000000000000000000000000000000000000000000000000'
         run: bash scripts/deploy-testnet.sh
       - name: Package website with verified contract
         working-directory: aztec/web
