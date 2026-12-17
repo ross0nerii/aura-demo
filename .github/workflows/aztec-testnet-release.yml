@@ -1,0 +1,75 @@
+name: Release AURA to Aztec testnet
+on:
+  push:
+    branches: [aztec-v6]
+    paths: ['.github/workflows/aztec-testnet-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aura-testnet-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: aztec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - name: Install Aztec
+        run: |
+          set -euo pipefail
+          VERSION="$(cat .aztecrc)"
+          curl --fail --silent --show-error --location "https://install.aztec.network/$VERSION" -o "$RUNNER_TEMP/aztec-install.sh"
+          NON_INTERACTIVE=1 AZTEC_NO_AUTO_UPDATE=1 VERSION="$VERSION" bash "$RUNNER_TEMP/aztec-install.sh"
+          printf '%s\n' "$HOME/.aztec/current/bin" "$HOME/.aztec/bin" >> "$GITHUB_PATH"
+      - name: Compile real circuits and validate
+        run: |
+          aztec --version
+          aztec-nargo check
+          make build
+          aztec test --package aura_lending_tests --test-threads 2
+      # Testnet rollup identity is pinned to current official network documentation.
+      - name: Build browser bundle before deploying
+        working-directory: aztec/web
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Verify deployment and smoke-test the existing testnet market
+        env:
+          AURA_EXISTING_MARKET: '0x1008e015698de8ecd1ec182e3815b4422d39782bceaf9be64a517b215bed5963'
+          AURA_EXISTING_DEPLOY_TX: '0x0e9d16485e3fcfaa8b1d2b5591fc989a21a48e7dc8e4d4701fa4fe9dd937f150'
+          AURA_ADMIN_ADDRESS: '0x0000000000000000000000000000000000000000000000000000000000000000'
+        run: bash scripts/deploy-testnet.sh
+      - name: Package website with verified contract
+        working-directory: aztec/web
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aura-testnet-website
+          path: aztec/web/dist/
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: aztec/web/dist/
+  publish:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - id: deployment
+        uses: actions/deploy-pages@v4

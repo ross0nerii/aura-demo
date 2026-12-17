@@ -1,0 +1,4 @@
+node_modules/
+dist/
+public/market.json
+public/aura-artifact.json

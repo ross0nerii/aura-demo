@@ -1,0 +1,5 @@
+target/
+codegenCache.json
+.env
+.env.*
+!.env.example
