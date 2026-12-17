@@ -1,0 +1,51 @@
+name: Publish existing AURA Testnet website
+on:
+  push:
+    branches: [aztec-v6]
+    paths: ['.github/workflows/aztec-testnet-publish.yml']
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: aura-testnet-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/aztec-v6'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download verified release build
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49179314253'
+          name: aura-testnet-website
+          path: dist
+      - name: Validate the published files against the existing Aztec market
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -s dist/aura-artifact.json
+          jq -e '
+            .network == "aztec-testnet" and
+            .rollupVersion == "679261766" and
+            .address == "0x1008e015698de8ecd1ec182e3815b4422d39782bceaf9be64a517b215bed5963" and
+            .deploymentTx == "0x0e9d16485e3fcfaa8b1d2b5591fc989a21a48e7dc8e4d4701fa4fe9dd937f150"
+          ' dist/market.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: aura-pages-${{ github.run_attempt }}
+          path: dist/
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: aura-pages-${{ github.run_attempt }}
